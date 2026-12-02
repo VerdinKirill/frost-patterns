@@ -1,4 +1,6 @@
 import type { ResolvedOptions } from './options.js';
+import { createAtmosphere } from './atmosphere.js';
+import { syncOverlay } from './overlay.js';
 
 /** A masked sibling blurs the page while keeping the crystal canvas sharp. */
 export function createFrostBackdrop(canvas: HTMLCanvasElement) {
@@ -10,6 +12,7 @@ export function createFrostBackdrop(canvas: HTMLCanvasElement) {
   layer.setAttribute('aria-hidden', 'true');
   layer.dataset.frostBackdrop = '';
   layer.hidden = true;
+  const atmosphere = createAtmosphere(canvas);
   const mask = doc.createElement('canvas');
   const ctx = mask.getContext('2d')!;
   let source: HTMLCanvasElement | undefined;
@@ -21,7 +24,12 @@ export function createFrostBackdrop(canvas: HTMLCanvasElement) {
   let destroyed = false;
 
   function sync() {
-    if (destroyed || !image || !options) return;
+    if (destroyed || !options) return;
+    if (!image && !atmosphere.active) {
+      layer.remove();
+      atmosphere.sync(view.getComputedStyle(canvas), layer);
+      return;
+    }
     if (layer.parentNode !== canvas.parentNode) canvas.before(layer);
     const style = view.getComputedStyle(canvas);
     // Positioned siblings paint in DOM order without changing the canvas's layout.
@@ -30,22 +38,8 @@ export function createFrostBackdrop(canvas: HTMLCanvasElement) {
       canvas.style.position = 'relative';
     }
     const outerMask = style.maskImage !== 'none' ? style.maskImage : '';
+    syncOverlay(canvas, layer, style);
     Object.assign(layer.style, {
-      position: style.position === 'fixed' ? 'fixed' : 'absolute',
-      left: `${canvas.offsetLeft + canvas.clientLeft}px`,
-      top: `${canvas.offsetTop + canvas.clientTop}px`,
-      width: style.width,
-      height: style.height,
-      boxSizing: style.boxSizing,
-      pointerEvents: 'none',
-      zIndex: style.zIndex,
-      opacity: style.opacity,
-      visibility: style.visibility,
-      transform: style.transform,
-      transformOrigin: style.transformOrigin,
-      borderRadius: style.borderRadius,
-      clipPath: style.clipPath,
-      filter: style.filter,
       backdropFilter: `blur(${options.backdropBlur}px)`,
       webkitBackdropFilter: `blur(${options.backdropBlur}px)`,
       maskImage: outerMask ? `${image}, ${outerMask}` : image,
@@ -53,9 +47,10 @@ export function createFrostBackdrop(canvas: HTMLCanvasElement) {
       maskPosition: outerMask ? `0 0, ${style.maskPosition}` : '0 0',
       maskRepeat: outerMask ? `no-repeat, ${style.maskRepeat}` : 'no-repeat',
       maskComposite: 'intersect',
-      display: style.display === 'none' || canvas.hidden ? 'none' : 'block',
     });
-    layer.hidden = false;
+    layer.hidden = !image;
+    if (!image) layer.style.display = 'none';
+    atmosphere.sync(style, layer);
   }
 
   function snapshot() {
@@ -72,7 +67,7 @@ export function createFrostBackdrop(canvas: HTMLCanvasElement) {
     sync();
   }
 
-  function clear() {
+  function clearCrystals() {
     view.clearTimeout(timer);
     timer = undefined;
     source = undefined;
@@ -84,20 +79,23 @@ export function createFrostBackdrop(canvas: HTMLCanvasElement) {
     lastSnapshot = -Infinity;
   }
 
+  function clear() {
+    clearCrystals();
+    atmosphere.clear();
+  }
+
   const observer = new MutationObserver(sync);
   const layoutObserver = new ResizeObserver(sync);
-  if (supported) {
-    observer.observe(canvas, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
-    if (canvas.parentElement) layoutObserver.observe(canvas.parentElement);
-    view.addEventListener('resize', sync, { passive: true });
-    view.addEventListener('scroll', sync, { capture: true, passive: true });
-  }
+  observer.observe(canvas, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+  if (canvas.parentElement) layoutObserver.observe(canvas.parentElement);
+  view.addEventListener('resize', sync, { passive: true });
+  view.addEventListener('scroll', sync, { capture: true, passive: true });
 
   return {
     draw(heightMap: HTMLCanvasElement, next: ResolvedOptions, complete: boolean) {
       if (!supported || destroyed) return;
       options = next;
-      if (next.backdropBlur === 0 || next.opacity === 0) { clear(); return; }
+      if (next.backdropBlur === 0 || next.opacity === 0) { clearCrystals(); return; }
       source = heightMap;
       const remaining = 120 - (view.performance.now() - lastSnapshot);
       if (complete || remaining <= 0) {
@@ -105,7 +103,12 @@ export function createFrostBackdrop(canvas: HTMLCanvasElement) {
         snapshot();
       } else if (timer === undefined) timer = view.setTimeout(snapshot, remaining);
     },
+    atmosphere(next: ResolvedOptions, progress: number, elapsed: number, width: number, height: number) {
+      options = next;
+      if (atmosphere.draw(next, progress, elapsed, width, height)) sync();
+    },
     clear,
+    clearCrystals,
     destroy() {
       destroyed = true;
       clear();
@@ -114,6 +117,7 @@ export function createFrostBackdrop(canvas: HTMLCanvasElement) {
       view.removeEventListener('resize', sync);
       view.removeEventListener('scroll', sync, true);
       layer.remove();
+      atmosphere.destroy();
       if (originalPosition !== undefined && canvas.style.position === 'relative') {
         canvas.style.position = originalPosition;
       }

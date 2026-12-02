@@ -93,7 +93,7 @@ try {
   await page.goto('http://127.0.0.1:5178');
   const ready = () => page.waitForFunction(() => document.querySelector('.pane')?.getAttribute('data-ready') === 'true');
   await ready();
-  assert.equal(await page.locator('.pane canvas').evaluate(canvas => getComputedStyle(canvas).pointerEvents), 'none');
+  assert.equal(await page.locator('.pane canvas[data-renderer]').evaluate(canvas => getComputedStyle(canvas).pointerEvents), 'none');
   await page.getByRole('button', { name: 'Повторить рост', exact: true }).click();
   await ready();
   await page.screenshot({ path: 'test-results/desktop.png', fullPage: true });
@@ -101,7 +101,7 @@ try {
   await page.screenshot({ path: 'test-results/day.png', fullPage: true });
   await page.getByLabel('Фон', { exact: true }).selectOption('night');
   await page.setViewportSize({ width: 320, height: 1000 });
-  await page.waitForFunction(() => document.querySelector('.pane canvas')?.width < 700);
+  await page.waitForFunction(() => document.querySelector('.pane canvas[data-renderer]')?.width < 700);
   await ready();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, '320px must not overflow');
   await page.screenshot({ path: 'test-results/mobile.png', fullPage: true });

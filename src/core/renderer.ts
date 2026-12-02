@@ -43,6 +43,8 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   let inView = true;
   let frameId = 0;
   let lastTime: number | null = null;
+  let lastWeatherTime: number | null = null;
+  let weatherElapsed = 0;
   let progress = 0;
   let painted = 0;
   let width = 0;
@@ -55,6 +57,8 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   const motion = view.matchMedia('(prefers-reduced-motion: reduce)');
   const staticMode = () => !options.animate || options.duration === 0 || (options.respectReducedMotion && motion.matches);
   const visible = () => !doc.hidden && inView;
+  const snowMoving = () => options.snow && width > 0 && height > 0 && !paused && !(options.respectReducedMotion && motion.matches);
+  const growing = () => progress < 1 && (segments.length > 0 || options.fog > 0);
 
   function failGPU(): void {
     material?.destroy();
@@ -84,6 +88,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
     view.cancelAnimationFrame(frameId);
     frameId = 0;
     lastTime = null;
+    lastWeatherTime = null;
   }
 
   function schedule(): void {
@@ -149,6 +154,8 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
     frameId = 0;
     if (destroyed || !visible()) { lastTime = null; return; }
     if (resizePending) rebuild();
+    if (!paused && !(options.respectReducedMotion && motion.matches) && lastWeatherTime !== null) weatherElapsed += Math.min(0.1, (now - lastWeatherTime) / 1000);
+    lastWeatherTime = now;
     if (staticMode()) progress = 1;
     else if (!paused && width > 0 && height > 0) {
       if (lastTime !== null) progress = Math.min(1, progress + (now - lastTime) / options.duration);
@@ -157,27 +164,29 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
     const backlog = paint(progress);
     if (needsPresent) {
       needsPresent = false;
+      const geometryChanged = mapDirty;
       if (material) {
         try { material.draw(heightMap, options, ratio, { x: lightX, y: lightY, time: options.respectReducedMotion && motion.matches ? 0 : now / 1000 }, mapDirty); mapDirty = false; }
         catch { failGPU(); return; }
       }
-      if (painted === 0) backdrop.clear();
-      else backdrop.draw(heightMap, options, !backlog && progress >= 1);
+      if (painted === 0) backdrop.clearCrystals();
+      else if (geometryChanged) backdrop.draw(heightMap, options, !backlog && progress >= 1);
     }
+    backdrop.atmosphere(options, progress, weatherElapsed, width, height);
     // Let GPU initialization finish before announcing a finished image.
     // No browser support: init resolves to null and the 2D image stays put.
-    if (!backlog && !gpuPending && !completed && width > 0 && height > 0 && (progress >= 1 || segments.length === 0)) {
+    if (!backlog && !gpuPending && !completed && width > 0 && height > 0 && !growing()) {
       completed = true;
       options.onComplete?.();
     }
-    if (backlog || (!paused && progress < 1 && segments.length > 0)) schedule();
-    else lastTime = null;
+    if (backlog || (!paused && growing()) || snowMoving()) schedule();
+    else { lastTime = null; lastWeatherTime = null; }
   }
 
   function onResize(): void { resizePending = true; schedule(); }
   function onVisibility(): void {
     cancel();
-    if (visible() && (resizePending || needsPresent || !completed || painted < segments.length || progress < 1)) schedule();
+    if (visible() && (resizePending || needsPresent || !completed || painted < segments.length || growing() || snowMoving())) schedule();
   }
   function onMotion(): void { lastTime = null; needsPresent = true; schedule(); }
   function onPointer(event: PointerEvent): void {
@@ -202,12 +211,13 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   schedule();
 
   return {
-    play() { if (destroyed) return; paused = false; lastTime = null; schedule(); },
+    play() { if (destroyed) return; paused = false; lastTime = null; lastWeatherTime = null; schedule(); },
     pause() { if (destroyed) return; paused = true; cancel(); },
     replay() {
       if (destroyed) return;
       cancel();
       progress = 0;
+      weatherElapsed = 0;
       painted = 0;
       completed = false;
       ctx.clearRect(0, 0, width, height);

@@ -17,6 +17,10 @@ export interface SnowPatternsOptions {
   glass?: number;
   /** Background blur under the grown crystals, in CSS pixels. 0 disables it. Default 2. */
   backdropBlur?: number;
+  /** Falling snow. Pauses with the controller and respects reduced motion. Default false. */
+  snow?: boolean;
+  /** Progressive whole-glass haze, 0–1. 0 disables it. Default 0. */
+  fog?: number;
   /** Stable pattern identity. Numbers and strings are supported. Default 'winter'. */
   seed?: number | string;
   /** Main ice colour, any Canvas 2D CSS colour. Default '#dcecf4'. */
@@ -46,6 +50,8 @@ export interface ResolvedOptions {
   lineWidth: number;
   glass: number;
   backdropBlur: number;
+  snow: boolean;
+  fog: number;
   seed: number | string;
   color: string;
   opacity: number;
@@ -75,6 +81,8 @@ export function resolveOptions(options: SnowPatternsOptions = {}): ResolvedOptio
     lineWidth: finite(options.lineWidth, 5, 0.5, 12),
     glass: finite(options.glass, 0.9, 0, 1),
     backdropBlur: finite(options.backdropBlur, 2, 0, 20),
+    snow: options.snow ?? false,
+    fog: finite(options.fog, 0, 0, 1),
     seed: options.seed ?? 'winter',
     color: options.color ?? '#dcecf4',
     opacity: finite(options.opacity, 0.9, 0, 1),
