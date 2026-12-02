@@ -1,7 +1,7 @@
 export type FrostSide = 'top' | 'right' | 'bottom' | 'left';
 
 export interface SnowPatternsOptions {
-  /** Frost along the selected edges, or a field of crystals across the glass. Default 'border'. */
+  /** Frost across the glass, or along the selected edges. Default 'pane'. */
   coverage?: 'border' | 'pane';
   /** Prefer TypeGPU/WebGPU with automatic Canvas 2D fallback. Default 'auto'. */
   renderer?: 'auto' | 'canvas';
@@ -67,7 +67,7 @@ function finite(value: number | undefined, fallback: number, min: number, max: n
 
 export function resolveOptions(options: SnowPatternsOptions = {}): ResolvedOptions {
   return {
-    coverage: options.coverage === 'pane' ? 'pane' : 'border',
+    coverage: options.coverage === 'border' ? 'border' : 'pane',
     renderer: options.renderer === 'canvas' ? 'canvas' : 'auto',
     thickness: finite(options.thickness, 180, 0, 1000),
     density: finite(options.density, 1, 0, 2),

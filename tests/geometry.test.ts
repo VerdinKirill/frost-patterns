@@ -11,7 +11,7 @@ test('a seed reproduces the same frame and a different seed changes it', () => {
 });
 
 test('all generated ice stays within the requested edge band', () => {
-  const options = resolveOptions({ thickness: 120 });
+  const options = resolveOptions({ coverage: 'border', thickness: 120 });
   const { segments, thickness } = generateGeometry(1000, 700, options);
   assert.ok(segments.length > 1000);
   for (const segment of segments) {
@@ -23,7 +23,7 @@ test('all generated ice stays within the requested edge band', () => {
 });
 
 test('a narrow screen retains an open centre; growth times are ordered and bounded', () => {
-  const { segments, thickness } = generateGeometry(320, 500, resolveOptions({ thickness: 1000 }));
+  const { segments, thickness } = generateGeometry(320, 500, resolveOptions({ coverage: 'border', thickness: 1000 }));
   assert.equal(thickness, 134.4);
   assert.ok(320 - 2 * thickness > 0);
   let time = 0;
@@ -52,7 +52,7 @@ test('invalid numeric options fall back and complexity is bounded', () => {
 });
 
 test('selected sides do not generate feathers in the other edge bands', () => {
-  const options = resolveOptions({ sides: ['bottom'], thickness: 100 });
+  const options = resolveOptions({ coverage: 'border', sides: ['bottom'], thickness: 100 });
   const { segments } = generateGeometry(900, 600, options);
   assert.ok(segments.length > 0);
   assert.ok(segments.every(segment => (segment.y0 + segment.y1) / 2 > 500));
@@ -67,4 +67,34 @@ test('pane coverage includes interior crystals and tapered polygon widths', () =
   }
   assert.ok(segments.length <= 150_000);
   assert.equal(generateGeometry(900, 600, resolveOptions({ coverage: 'pane', sides: [] })).segments.length, 0);
+});
+
+test('feathers, needle bundles, small stars and rosettes share both layouts', () => {
+  for (const coverage of ['border', 'pane'] as const) {
+    const { segments } = generateGeometry(1000, 700, resolveOptions({ coverage, seed: 19 }));
+    const kinds = new Set(segments.map(segment => segment.kind));
+    for (const kind of ['feather', 'needle', 'star', 'rosette', 'rime']) {
+      assert.ok(kinds.has(kind as typeof segments[number]['kind']), `${coverage} is missing ${kind}`);
+    }
+    assert.ok(segments.filter(s => s.kind === 'star').length < segments.filter(s => s.kind === 'feather').length, 'stars remain secondary to feather colonies');
+  }
+});
+
+test('stellar colonies grow six separate rays from a shared nucleus', () => {
+  const { segments } = generateGeometry(1000, 700, resolveOptions({ coverage: 'pane', seed: 19 }));
+  const origins = new Map<string, number[]>();
+  for (const s of segments) {
+    if (s.kind !== 'star') continue;
+    const key = `${s.x0},${s.y0}`;
+    const rays = origins.get(key) ?? [];
+    rays.push(Math.atan2(s.y1 - s.y0, s.x1 - s.x0));
+    origins.set(key, rays);
+  }
+  const star = [...origins.values()].find(rays => rays.length === 6);
+  assert.ok(star, 'a visible six-ray nucleus must be present');
+  star.sort((a, b) => a - b);
+  for (let i = 0; i < star.length; i++) {
+    const gap = ((star[(i + 1) % star.length]! - star[i]!) + Math.PI * 2) % (Math.PI * 2);
+    assert.ok(Math.abs(gap - Math.PI / 3) < 0.22, 'rays follow sixfold symmetry with small irregularities');
+  }
 });

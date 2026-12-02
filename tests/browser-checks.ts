@@ -31,7 +31,7 @@ function checksum() {
   for (let i = 3; i < image.length; i += 4) sum += image[i]!;
   return sum;
 }
-const ice = createSnowPatterns(canvas, { animate: false, thickness: 100, pixelRatio: 1, seed: 33, onComplete: () => completions++ });
+const ice = createSnowPatterns(canvas, { coverage: 'border', animate: false, thickness: 100, pixelRatio: 1, seed: 33, onComplete: () => completions++ });
 try {
   await settled();
   const full = checksum();
@@ -76,6 +76,13 @@ try {
 
   if (navigator.gpu && await navigator.gpu.requestAdapter()) {
     assert(canvas.dataset.renderer === 'webgpu', 'available WebGPU uses the TypeGPU material');
+    const beforeLight = checksum();
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 590, clientY: 390 }));
+    await delay(100);
+    assert(checksum() !== beforeLight, 'view-dependent highlights change with the pointer');
+    const afterLight = frames;
+    await delay(160);
+    assert(frames === afterLight, 'lighting rests after pointer movement stops');
   }
 
   ice.update({ coverage: 'pane' });

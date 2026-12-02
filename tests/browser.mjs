@@ -41,7 +41,7 @@ try {
     document.body.innerHTML = '<div style="position:relative;width:700px;height:500px"><canvas id="blur-canvas" style="position:absolute;left:40px;top:40px;width:600px;height:400px;pointer-events:none"></canvas></div>';
     const { createSnowPatterns } = await import('/dist/core/index.js');
     window.blurTestIce = createSnowPatterns(document.querySelector('#blur-canvas'), {
-      animate: false, renderer: 'canvas', thickness: 120, pixelRatio: 1, seed: 33,
+      coverage: 'border', animate: false, renderer: 'canvas', thickness: 120, pixelRatio: 1, seed: 33,
       onComplete: () => { document.querySelector('#blur-canvas').dataset.ready = 'true'; },
     });
   });

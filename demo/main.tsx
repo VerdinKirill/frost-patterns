@@ -36,7 +36,7 @@ function Demo() {
 
   return <main>
     <header>
-      <div><h1>Frost Patterns</h1><p>Перистые кристаллы и свет на замёрзшем стекле.</p></div>
+      <div><h1>Frost Patterns</h1><p>Перья, игольчатые пучки и ледяные розетки на стекле.</p></div>
       <a href="https://github.com/VerdinKirill/frost-patterns">GitHub ↗</a>
     </header>
 

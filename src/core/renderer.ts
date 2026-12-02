@@ -32,6 +32,9 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   let gpuFailed = false;
   let gpuPending = false;
   let needsPresent = false;
+  let mapDirty = true;
+  let lightX = 0;
+  let lightY = 0;
   canvas.dataset.renderer = 'canvas';
   let input = { ...initial };
   let options = resolveOptions(input);
@@ -116,6 +119,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
     completed = false;
     resizePending = false;
     needsPresent = true;
+    mapDirty = true;
     initGPU();
   }
 
@@ -129,6 +133,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
       const segment = segments[painted]!;
       if (segment.birth > target) break;
       depositCrystal(relief, segment, options.lineWidth);
+      mapDirty = true;
       needsPresent = true;
       if (!material) paintCrystal(ctx, segment, options.lineWidth, options.opacity, options.glass, options.color);
       painted++;
@@ -153,7 +158,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
     if (needsPresent) {
       needsPresent = false;
       if (material) {
-        try { material.draw(heightMap, options, ratio); }
+        try { material.draw(heightMap, options, ratio, { x: lightX, y: lightY, time: options.respectReducedMotion && motion.matches ? 0 : now / 1000 }, mapDirty); mapDirty = false; }
         catch { failGPU(); return; }
       }
       if (painted === 0) backdrop.clear();
@@ -174,7 +179,15 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
     cancel();
     if (visible() && (resizePending || needsPresent || !completed || painted < segments.length || progress < 1)) schedule();
   }
-  function onMotion(): void { lastTime = null; schedule(); }
+  function onMotion(): void { lastTime = null; needsPresent = true; schedule(); }
+  function onPointer(event: PointerEvent): void {
+    if (!material || destroyed || !visible() || (options.respectReducedMotion && motion.matches)) return;
+    const rect = canvas.getBoundingClientRect();
+    lightX = Math.max(-1, Math.min(1, (event.clientX - rect.left) / Math.max(rect.width, 1) * 2 - 1));
+    lightY = Math.max(-1, Math.min(1, (event.clientY - rect.top) / Math.max(rect.height, 1) * 2 - 1));
+    needsPresent = true;
+    schedule();
+  }
   const resizeObserver = new ResizeObserver(onResize);
   resizeObserver.observe(canvas);
   const intersectionObserver = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
@@ -184,6 +197,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   intersectionObserver?.observe(canvas);
   doc.addEventListener('visibilitychange', onVisibility);
   view.addEventListener('resize', onResize, { passive: true });
+  view.addEventListener('pointermove', onPointer, { passive: true });
   motion.addEventListener('change', onMotion);
   schedule();
 
@@ -199,6 +213,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
       ctx.clearRect(0, 0, width, height);
       relief.clearRect(0, 0, width, height);
       backdrop.clear();
+      mapDirty = true;
       needsPresent = true;
       paused = false;
       schedule();
@@ -226,6 +241,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
       intersectionObserver?.disconnect();
       doc.removeEventListener('visibilitychange', onVisibility);
       view.removeEventListener('resize', onResize);
+      view.removeEventListener('pointermove', onPointer);
       motion.removeEventListener('change', onMotion);
       segments = [];
       backdrop.destroy();

@@ -12,7 +12,7 @@ export interface SnowPatternsProps extends SnowPatternsOptions {
   paused?: boolean;
 }
 
-/** Decorative overlay: transparent centre, no focus target, no intercepted clicks. */
+/** Decorative overlay with no focus target or intercepted clicks. */
 export const SnowPatterns = forwardRef<SnowPatternsController, SnowPatternsProps>(function SnowPatterns(
   { position = 'absolute', className, style, paused = false, coverage, renderer, thickness, density, curl, lineWidth, glass, backdropBlur, seed, color, opacity, animate, duration, sides, pixelRatio, respectReducedMotion, onComplete }, ref,
 ) {
