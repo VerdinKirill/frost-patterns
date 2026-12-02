@@ -28,9 +28,14 @@ npm run dev
 
 ## React
 
-До публикации установите пакет из локального архива, как описано
-в разделе сборки ниже. Команда `npm install frost-patterns` будет доступна
-после публикации под этим именем, если оно свободно в npm.
+Установите пакет из GitHub:
+
+```sh
+npm install git+https://github.com/VerdinKirill/frost-patterns.git#main
+```
+
+При установке `prepare` собирает пакет из исходников. Также можно установить
+локальный архив, как описано в разделе сборки ниже.
 
 ```tsx
 import { SnowPatterns } from 'frost-patterns';

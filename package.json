@@ -42,6 +42,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "node scripts/build.mjs",
+    "prepare": "npm run build",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.demo.json",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:browser": "node tests/browser.mjs",
