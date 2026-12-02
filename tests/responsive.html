@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="UTF-8" /><title>Frost Patterns — 320px</title></head>
+<body style="background:#152633;color:#e5f1f8;font:14px system-ui;margin:16px">
+  <h1 style="font-size:18px">Проверка на ширине 320 px</h1>
+  <p id="status">Проверяю…</p>
+  <iframe src="/" title="Демо на ширине 320 пикселей" style="width:320px;height:1100px;border:0;display:block"></iframe>
+  <script type="module">
+    const frame = document.querySelector('iframe');
+    frame.addEventListener('load', () => {
+      const check = () => {
+        const doc = frame.contentDocument;
+        if (doc?.querySelector('.pane')?.dataset.ready !== 'true') { setTimeout(check, 100); return; }
+        const width = frame.contentWindow.innerWidth;
+        const scrollWidth = doc.documentElement.scrollWidth;
+        const pass = width === 320 && scrollWidth === 320;
+        document.querySelector('#status').textContent = `${pass ? 'PASS' : 'FAIL'} — viewport ${width}px, document ${scrollWidth}px`;
+      };
+      check();
+    });
+  </script>
+</body></html>

@@ -1,0 +1,84 @@
+export type FrostSide = 'top' | 'right' | 'bottom' | 'left';
+
+export interface SnowPatternsOptions {
+  /** Frost along the selected edges, or a field of crystals across the glass. Default 'border'. */
+  coverage?: 'border' | 'pane';
+  /** Prefer TypeGPU/WebGPU with automatic Canvas 2D fallback. Default 'auto'. */
+  renderer?: 'auto' | 'canvas';
+  /** Maximum border depth in CSS pixels. Clamped on small surfaces to keep the centre clear. Default 180. */
+  thickness?: number;
+  /** Number of frost feathers; 0 disables the drawing, maximum 2. Default 1. */
+  density?: number;
+  /** Frond curvature, 0 (straight) to 2.5 (curled tips). Default 1. */
+  curl?: number;
+  /** Crystal plate width multiplier, 0.5–12. Default 5. Does not change border depth. */
+  lineWidth?: number;
+  /** Transparent, bevelled ice material, 0–1. Default 0.9. */
+  glass?: number;
+  /** Stable pattern identity. Numbers and strings are supported. Default 'winter'. */
+  seed?: number | string;
+  /** Main ice colour, any Canvas 2D CSS colour. Default '#dcecf4'. */
+  color?: string;
+  /** Overall opacity, 0–1. Default 0.9. */
+  opacity?: number;
+  /** Grow the pattern once, then stop rendering. Default true. */
+  animate?: boolean;
+  /** Growth duration in milliseconds. 0 draws the finished frame. Default 10000. */
+  duration?: number;
+  /** Edges to frost. Default all four. An empty array draws nothing. */
+  sides?: readonly FrostSide[];
+  /** Maximum device pixel ratio, capped by a 6 megapixel backing store. Default 1.5. */
+  pixelRatio?: number;
+  /** Honour prefers-reduced-motion, including live changes. Default true. */
+  respectReducedMotion?: boolean;
+  /** Called after a frame finishes drawing, including static renders and replays. */
+  onComplete?: () => void;
+}
+
+export interface ResolvedOptions {
+  coverage: 'border' | 'pane';
+  renderer: 'auto' | 'canvas';
+  thickness: number;
+  density: number;
+  curl: number;
+  lineWidth: number;
+  glass: number;
+  seed: number | string;
+  color: string;
+  opacity: number;
+  animate: boolean;
+  duration: number;
+  sides: readonly FrostSide[];
+  pixelRatio: number;
+  respectReducedMotion: boolean;
+  onComplete: (() => void) | undefined;
+}
+
+export const ALL_SIDES: readonly FrostSide[] = ['top', 'right', 'bottom', 'left'];
+
+function finite(value: number | undefined, fallback: number, min: number, max: number): number {
+  return value !== undefined && Number.isFinite(value)
+    ? Math.max(min, Math.min(max, value))
+    : fallback;
+}
+
+export function resolveOptions(options: SnowPatternsOptions = {}): ResolvedOptions {
+  return {
+    coverage: options.coverage === 'pane' ? 'pane' : 'border',
+    renderer: options.renderer === 'canvas' ? 'canvas' : 'auto',
+    thickness: finite(options.thickness, 180, 0, 1000),
+    density: finite(options.density, 1, 0, 2),
+    curl: finite(options.curl, 1, 0, 2.5),
+    lineWidth: finite(options.lineWidth, 5, 0.5, 12),
+    glass: finite(options.glass, 0.9, 0, 1),
+    seed: options.seed ?? 'winter',
+    color: options.color ?? '#dcecf4',
+    opacity: finite(options.opacity, 0.9, 0, 1),
+    animate: options.animate ?? true,
+    duration: finite(options.duration, 10_000, 0, 300_000),
+    sides: options.sides === undefined ? ALL_SIDES : ALL_SIDES.filter(side => options.sides?.includes(side)),
+    pixelRatio: finite(options.pixelRatio, 1.5, 0.5, 3),
+    respectReducedMotion: options.respectReducedMotion ?? true,
+    onComplete: options.onComplete,
+  };
+}
