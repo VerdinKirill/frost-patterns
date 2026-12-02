@@ -35,6 +35,60 @@ try {
   assert.equal(await page.locator('#status').getAttribute('data-result'), 'pass', await page.locator('#results').textContent());
   console.log(result);
 
+  // Compare actual composited pixels with only the masked background blur visible.
+  await page.evaluate(async () => {
+    document.body.style.cssText = 'margin:0;padding:0;background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px)';
+    document.body.innerHTML = '<div style="position:relative;width:700px;height:500px"><canvas id="blur-canvas" style="position:absolute;left:40px;top:40px;width:600px;height:400px;pointer-events:none"></canvas></div>';
+    const { createSnowPatterns } = await import('/dist/core/index.js');
+    window.blurTestIce = createSnowPatterns(document.querySelector('#blur-canvas'), {
+      animate: false, renderer: 'canvas', thickness: 120, pixelRatio: 1, seed: 33,
+      onComplete: () => { document.querySelector('#blur-canvas').dataset.ready = 'true'; },
+    });
+  });
+  await page.waitForFunction(() => document.querySelector('#blur-canvas')?.dataset.ready === 'true');
+  await page.evaluate(() => {
+    const canvas = document.querySelector('#blur-canvas');
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  });
+  const blurred = await page.screenshot({ clip: { x: 0, y: 0, width: 700, height: 500 }, path: 'test-results/backdrop-blur.png' });
+  await page.evaluate(() => {
+    const backdrop = document.querySelector('[data-frost-backdrop]');
+    backdrop.style.backdropFilter = 'none';
+    backdrop.style.setProperty('-webkit-backdrop-filter', 'none');
+  });
+  const sharp = await page.screenshot({ clip: { x: 0, y: 0, width: 700, height: 500 } });
+  const difference = await page.evaluate(async ({ blurred, sharp }) => {
+    async function pixels(encoded) {
+      const image = new Image();
+      image.src = `data:image/png;base64,${encoded}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      return ctx.getImageData(0, 0, image.width, image.height).data;
+    }
+    const a = await pixels(blurred);
+    const b = await pixels(sharp);
+    let changed = 0;
+    let centreChanged = 0;
+    let outsideChanged = 0;
+    for (let y = 0; y < 500; y++) for (let x = 0; x < 700; x++) {
+      const i = (y * 700 + x) * 4;
+      if (Math.abs(a[i] - b[i]) < 8) continue;
+      changed++;
+      if (x > 180 && x < 500 && y > 180 && y < 300) centreChanged++;
+      if (x < 40 || x >= 640 || y < 40 || y >= 440) outsideChanged++;
+    }
+    return { changed, centreChanged, outsideChanged };
+  }, { blurred: blurred.toString('base64'), sharp: sharp.toString('base64') });
+  assert.ok(difference.changed > 1000, JSON.stringify(difference));
+  assert.equal(difference.centreChanged, 0, 'empty centre must keep sharp background pixels');
+  assert.equal(difference.outsideChanged, 0, 'blur must stay inside the canvas');
+  await page.evaluate(() => window.blurTestIce.destroy());
+  console.log('PASS composited background pixels blur under crystals; centre and outside stay sharp');
+
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('http://127.0.0.1:5178');
   const ready = () => page.waitForFunction(() => document.querySelector('.pane')?.getAttribute('data-ready') === 'true');

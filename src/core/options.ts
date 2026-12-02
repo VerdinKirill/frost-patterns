@@ -15,6 +15,8 @@ export interface SnowPatternsOptions {
   lineWidth?: number;
   /** Transparent, bevelled ice material, 0–1. Default 0.9. */
   glass?: number;
+  /** Background blur under the grown crystals, in CSS pixels. 0 disables it. Default 2. */
+  backdropBlur?: number;
   /** Stable pattern identity. Numbers and strings are supported. Default 'winter'. */
   seed?: number | string;
   /** Main ice colour, any Canvas 2D CSS colour. Default '#dcecf4'. */
@@ -43,6 +45,7 @@ export interface ResolvedOptions {
   curl: number;
   lineWidth: number;
   glass: number;
+  backdropBlur: number;
   seed: number | string;
   color: string;
   opacity: number;
@@ -71,6 +74,7 @@ export function resolveOptions(options: SnowPatternsOptions = {}): ResolvedOptio
     curl: finite(options.curl, 1, 0, 2.5),
     lineWidth: finite(options.lineWidth, 5, 0.5, 12),
     glass: finite(options.glass, 0.9, 0, 1),
+    backdropBlur: finite(options.backdropBlur, 2, 0, 20),
     seed: options.seed ?? 'winter',
     color: options.color ?? '#dcecf4',
     opacity: finite(options.opacity, 0.9, 0, 1),

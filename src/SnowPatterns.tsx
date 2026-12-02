@@ -14,7 +14,7 @@ export interface SnowPatternsProps extends SnowPatternsOptions {
 
 /** Decorative overlay: transparent centre, no focus target, no intercepted clicks. */
 export const SnowPatterns = forwardRef<SnowPatternsController, SnowPatternsProps>(function SnowPatterns(
-  { position = 'absolute', className, style, paused = false, coverage, renderer, thickness, density, curl, lineWidth, glass, seed, color, opacity, animate, duration, sides, pixelRatio, respectReducedMotion, onComplete }, ref,
+  { position = 'absolute', className, style, paused = false, coverage, renderer, thickness, density, curl, lineWidth, glass, backdropBlur, seed, color, opacity, animate, duration, sides, pixelRatio, respectReducedMotion, onComplete }, ref,
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controller = useRef<SnowPatternsController | null>(null);
@@ -25,7 +25,7 @@ export const SnowPatterns = forwardRef<SnowPatternsController, SnowPatternsProps
   // during unrelated parent renders.
   const sidesKey = sides?.join(',');
   const initialOptions = useRef<SnowPatternsOptions>({});
-  const options = { coverage, renderer, thickness, density, curl, lineWidth, glass, seed, color, opacity, animate, duration, sides, pixelRatio, respectReducedMotion, onComplete: stableOnComplete.current };
+  const options = { coverage, renderer, thickness, density, curl, lineWidth, glass, backdropBlur, seed, color, opacity, animate, duration, sides, pixelRatio, respectReducedMotion, onComplete: stableOnComplete.current };
   initialOptions.current = options;
 
   useImperativeHandle(ref, () => ({
@@ -45,7 +45,7 @@ export const SnowPatterns = forwardRef<SnowPatternsController, SnowPatternsProps
 
   useEffect(() => {
     controller.current?.update(initialOptions.current);
-  }, [coverage, renderer, thickness, density, curl, lineWidth, glass, seed, color, opacity, animate, duration, sidesKey, pixelRatio, respectReducedMotion]);
+  }, [coverage, renderer, thickness, density, curl, lineWidth, glass, backdropBlur, seed, color, opacity, animate, duration, sidesKey, pixelRatio, respectReducedMotion]);
 
   useEffect(() => {
     if (paused) controller.current?.pause();

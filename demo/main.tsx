@@ -9,6 +9,7 @@ function Demo() {
   const [curl, setCurl] = useState(1);
   const [lineWidth, setLineWidth] = useState(6.8);
   const [glass, setGlass] = useState(0.9);
+  const [backdropBlur, setBackdropBlur] = useState(2);
   const [duration, setDuration] = useState(10);
   const [seed, setSeed] = useState(19);
   const [paused, setPaused] = useState(false);
@@ -28,7 +29,7 @@ function Demo() {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  useEffect(() => { setReady(false); }, [thickness, density, curl, lineWidth, glass, duration, seed, coverage, renderer]);
+  useEffect(() => { setReady(false); }, [thickness, density, curl, lineWidth, glass, backdropBlur, duration, seed, coverage, renderer]);
 
   const replay = () => { setReady(false); setPaused(false); frame.current?.replay(); };
   const newPattern = () => { setSeed(value => value + 1); replay(); };
@@ -54,7 +55,7 @@ function Demo() {
         </svg>}
       </div>
       <div className="pane-caption"><span>Узоры на стекле</span><p>{coverage === 'border' ? <>Открытый центр.<br />Лёд по краям.</> : <>Морозное утро.</>}</p><button onClick={replay}>Повторить рост</button></div>
-      <SnowPatterns coverage={coverage} renderer={renderer} ref={frame} thickness={thickness} density={density} curl={curl} lineWidth={lineWidth} glass={glass} duration={duration * 1000} seed={seed} paused={paused} onComplete={() => { setReady(true); setEngine(document.querySelector<HTMLCanvasElement>('.pane canvas')?.dataset.renderer ?? 'canvas'); }} />
+      <SnowPatterns coverage={coverage} renderer={renderer} ref={frame} thickness={thickness} density={density} curl={curl} lineWidth={lineWidth} glass={glass} backdropBlur={backdropBlur} duration={duration * 1000} seed={seed} paused={paused} onComplete={() => { setReady(true); setEngine(document.querySelector<HTMLCanvasElement>('.pane canvas')?.dataset.renderer ?? 'canvas'); }} />
     </section>
 
     <form className="controls" onSubmit={event => event.preventDefault()} aria-label="Настройки рамки">
@@ -65,13 +66,14 @@ function Demo() {
       <label>Изгиб <output>{curl.toFixed(1)}</output><input aria-label="Завиток" type="range" min="0" max="2.5" step="0.1" value={curl} onChange={event => setCurl(+event.target.value)} /></label>
       <label>Толщина льда <output>×{lineWidth.toFixed(1)}</output><input aria-label="Толщина льда" type="range" min="0.5" max="12" step="0.1" value={lineWidth} onChange={event => setLineWidth(+event.target.value)} /></label>
       <label>Стеклянность <output>{Math.round(glass * 100)}%</output><input aria-label="Стеклянность" type="range" min="0" max="1" step="0.05" value={glass} onChange={event => setGlass(+event.target.value)} /></label>
+      <label>Размытие фона <output>{backdropBlur} px</output><input aria-label="Размытие фона" type="range" min="0" max="8" step="0.5" value={backdropBlur} onChange={event => setBackdropBlur(+event.target.value)} /></label>
       <label>Время роста <output>{duration} с</output><input aria-label="Время роста" type="range" min="2" max="20" value={duration} onChange={event => setDuration(+event.target.value)} /></label>
       <label>Фон<select aria-label="Фон" value={theme} onChange={event => { setTheme(event.target.value); setFile(null); }}><option value="dawn">Зимнее утро</option><option value="night">Зимний вечер</option><option value="day">Светлое стекло</option><option value="checker">Прозрачность</option></select></label>
       <div className="actions"><button type="button" onClick={newPattern}>Новый узор</button><button type="button" aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? 'Продолжить' : 'Пауза'}</button></div>
       <label className="upload">Своё фото<input aria-label="Своё фото" type="file" accept="image/*" onChange={event => setFile(event.target.files?.[0] ?? null)} /></label>
     </form>
 
-    <footer><code>{`<SnowPatterns coverage="${coverage}" thickness={${thickness}} curl={${curl.toFixed(1)}} lineWidth={${lineWidth.toFixed(1)}} glass={${glass.toFixed(2)}} seed={${seed}} />`}</code><p>{engine === 'webgpu' ? 'TypeGPU · WebGPU' : 'Canvas 2D · резервный рендерер'} · процедурная геометрия, без фотографий инея</p></footer>
+    <footer><code>{`<SnowPatterns coverage="${coverage}" thickness={${thickness}} curl={${curl.toFixed(1)}} lineWidth={${lineWidth.toFixed(1)}} glass={${glass.toFixed(2)}} backdropBlur={${backdropBlur}} seed={${seed}} />`}</code><p>{engine === 'webgpu' ? 'TypeGPU · WebGPU' : 'Canvas 2D · резервный рендерер'} · процедурная геометрия, без фотографий инея</p></footer>
   </main>;
 }
 

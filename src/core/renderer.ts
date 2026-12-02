@@ -2,6 +2,7 @@ import { depositCrystal, paintCrystal } from './crystal.js';
 import { generateGeometry, type IceSegment } from './geometry.js';
 import { resolveOptions, type SnowPatternsOptions } from './options.js';
 import { createIceMaterial, type IceMaterial } from './ice-material.js';
+import { createFrostBackdrop } from './backdrop.js';
 
 export interface SnowPatternsController {
   /** Resume growth from the current point. */
@@ -26,6 +27,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   const view = win;
   const heightMap = doc.createElement('canvas');
   const relief = heightMap.getContext('2d')!;
+  const backdrop = createFrostBackdrop(canvas);
   let material: IceMaterial | null = null;
   let gpuFailed = false;
   let gpuPending = false;
@@ -86,6 +88,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   }
 
   function rebuild(): void {
+    backdrop.clear();
     const rect = canvas.getBoundingClientRect();
     width = Math.max(0, rect.width);
     height = Math.max(0, rect.height);
@@ -153,6 +156,8 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
         try { material.draw(heightMap, options, ratio); }
         catch { failGPU(); return; }
       }
+      if (painted === 0) backdrop.clear();
+      else backdrop.draw(heightMap, options, !backlog && progress >= 1);
     }
     // Let GPU initialization finish before announcing a finished image.
     // No browser support: init resolves to null and the 2D image stays put.
@@ -193,6 +198,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
       completed = false;
       ctx.clearRect(0, 0, width, height);
       relief.clearRect(0, 0, width, height);
+      backdrop.clear();
       needsPresent = true;
       paused = false;
       schedule();
@@ -222,6 +228,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
       view.removeEventListener('resize', onResize);
       motion.removeEventListener('change', onMotion);
       segments = [];
+      backdrop.destroy();
       material?.destroy();
       material = null;
       heightMap.width = heightMap.height = 1;

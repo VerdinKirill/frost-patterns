@@ -38,9 +38,41 @@ try {
   assert(full > 0, 'finished frame contains visible ice');
   const centre = ctx.getImageData(105, 105, canvas.width - 210, canvas.height - 210).data;
   assert(!centre.some((value, i) => i % 4 === 3 && value > 0), 'entire centre is transparent');
+  const backdrop = canvas.previousElementSibling as HTMLElement;
+  assert(backdrop?.hasAttribute('data-frost-backdrop') && !backdrop.hidden, 'background blur follows the crystal canvas');
+  assert(getComputedStyle(backdrop).backdropFilter === 'blur(2px)', 'background blur defaults to two CSS pixels');
+  assert(getComputedStyle(backdrop).pointerEvents === 'none', 'background blur does not intercept clicks');
+  const maskImage = new Image();
+  maskImage.src = backdrop.style.maskImage.slice(5, -2);
+  await maskImage.decode();
+  const maskCanvas = document.createElement('canvas');
+  maskCanvas.width = maskImage.width;
+  maskCanvas.height = maskImage.height;
+  const maskContext = maskCanvas.getContext('2d')!;
+  maskContext.drawImage(maskImage, 0, 0);
+  const maskPixels = maskContext.getImageData(0, 0, maskCanvas.width, maskCanvas.height).data;
+  assert(maskPixels.some((value, i) => i % 4 === 3 && value > 0), 'blur mask contains grown crystals');
+  assert(maskContext.getImageData(maskCanvas.width / 2, maskCanvas.height / 2, 1, 1).data[3] === 0, 'blur mask keeps the empty centre sharp');
+  await delay(50); // The result rows above the canvas change its position in flow.
+  const backdropRect = backdrop.getBoundingClientRect();
+  const canvasRect = canvas.getBoundingClientRect();
+  assert(Math.abs(backdropRect.left - canvasRect.left - canvas.clientLeft) < 1 && Math.abs(backdropRect.top - canvasRect.top - canvas.clientTop) < 1, 'blur follows canvas positioning after surrounding content changes');
+  canvas.style.opacity = '0.5';
+  canvas.style.maskImage = 'linear-gradient(black, transparent)';
+  await delay(30);
+  assert(backdrop.style.opacity === '0.5' && backdrop.style.maskImage.includes('linear-gradient'), 'CSS fade and melt mask apply to the blur layer too');
+  canvas.style.opacity = '';
+  canvas.style.maskImage = '';
   const before = frames;
   await delay(160);
   assert(frames === before, 'no animation frames after growth completes');
+
+  ice.update({ backdropBlur: 0 });
+  await settled();
+  assert(backdrop.hidden, 'zero blur removes the background effect');
+  ice.update({ backdropBlur: 3 });
+  await settled();
+  assert(!backdrop.hidden && getComputedStyle(backdrop).backdropFilter === 'blur(3px)', 'blur strength updates without a new instance');
 
   if (navigator.gpu && await navigator.gpu.requestAdapter()) {
     assert(canvas.dataset.renderer === 'webgpu', 'available WebGPU uses the TypeGPU material');
@@ -70,6 +102,7 @@ try {
   ice.update({ density: 0 });
   await settled();
   assert(checksum() === 0, 'density zero clears the frame');
+  assert(backdrop.hidden, 'density zero also clears the blur mask');
   ice.update({ density: 1, sides: [] });
   await settled();
   assert(checksum() === 0, 'empty sides clears the frame');
@@ -103,6 +136,7 @@ try {
   ice.destroy();
   ice.destroy();
   assert(canvas.width === 1 && canvas.height === 1, 'destroy releases the backing store and is idempotent');
+  assert(!backdrop.isConnected && canvas.style.position === '', 'destroy removes blur and restores canvas positioning');
   const after = frames;
   await delay(150);
   assert(frames === after, 'destroy leaves no animation loop');
