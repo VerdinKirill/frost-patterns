@@ -98,3 +98,16 @@ test('stellar colonies grow six separate rays from a shared nucleus', () => {
     assert.ok(Math.abs(gap - Math.PI / 3) < 0.22, 'rays follow sixfold symmetry with small irregularities');
   }
 });
+
+test('economy caps DPR without changing the generated crystals', () => {
+  assert.equal(resolveOptions().quality, 'standard');
+  assert.equal(resolveOptions().pixelRatio, 1.5);
+  assert.equal(resolveOptions({ quality: 'economy' }).pixelRatio, 1.25);
+  assert.equal(resolveOptions({ quality: 'economy', pixelRatio: 3 }).pixelRatio, 1.25);
+  assert.equal(resolveOptions({ quality: 'economy', pixelRatio: 0.75 }).pixelRatio, 0.75);
+  assert.equal(resolveOptions({ quality: 'economy', pixelRatio: NaN }).pixelRatio, 1.25);
+  assert.equal(resolveOptions({ pixelRatio: 3 }).pixelRatio, 3);
+  const standard = generateGeometry(600, 400, resolveOptions({ seed: 'quality' }));
+  const economy = generateGeometry(600, 400, resolveOptions({ seed: 'quality', quality: 'economy' }));
+  assert.deepEqual(economy, standard);
+});

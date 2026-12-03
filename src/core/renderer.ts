@@ -2,6 +2,7 @@ import { depositCrystal, paintCrystal } from './crystal.js';
 import { generateGeometry, type IceSegment } from './geometry.js';
 import { resolveOptions, type SnowPatternsOptions } from './options.js';
 import { createIceMaterial, type IceMaterial } from './ice-material.js';
+import { createFrameLoop } from './frame-loop.js';
 import { createFrostBackdrop } from './backdrop.js';
 
 export interface SnowPatternsController {
@@ -41,7 +42,6 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   let destroyed = false;
   let paused = false;
   let inView = true;
-  let frameId = 0;
   let lastTime: number | null = null;
   let lastWeatherTime: number | null = null;
   let weatherElapsed = 0;
@@ -59,6 +59,9 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   const visible = () => !doc.hidden && inView;
   const snowMoving = () => options.snow && width > 0 && height > 0 && !paused && !(options.respectReducedMotion && motion.matches);
   const growing = () => progress < 1 && (segments.length > 0 || options.fog > 0);
+
+  const loop = createFrameLoop(view, () => !destroyed && visible(),
+    () => !staticMode() || (completed && snowMoving()) ? 1000 / 30 : 0, tick);
 
   function failGPU(): void {
     material?.destroy();
@@ -85,14 +88,13 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   }
 
   function cancel(): void {
-    view.cancelAnimationFrame(frameId);
-    frameId = 0;
+    loop.cancel();
     lastTime = null;
     lastWeatherTime = null;
   }
 
   function schedule(): void {
-    if (!destroyed && !frameId && visible()) frameId = view.requestAnimationFrame(tick);
+    loop.request();
   }
 
   function rebuild(): void {
@@ -151,7 +153,6 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   }
 
   function tick(now: number): void {
-    frameId = 0;
     if (destroyed || !visible()) { lastTime = null; return; }
     if (resizePending) rebuild();
     if (!paused && !(options.respectReducedMotion && motion.matches) && lastWeatherTime !== null) weatherElapsed += Math.min(0.1, (now - lastWeatherTime) / 1000);
@@ -188,7 +189,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
     cancel();
     if (visible() && (resizePending || needsPresent || !completed || painted < segments.length || growing() || snowMoving())) schedule();
   }
-  function onMotion(): void { lastTime = null; needsPresent = true; schedule(); }
+  function onMotion(): void { cancel(); needsPresent = true; schedule(); }
   function onPointer(event: PointerEvent): void {
     if (!material || destroyed || !visible() || (options.respectReducedMotion && motion.matches)) return;
     const rect = canvas.getBoundingClientRect();

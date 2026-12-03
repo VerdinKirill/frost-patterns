@@ -1,8 +1,12 @@
+export type FrostQuality = 'standard' | 'economy';
+
 export type FrostSide = 'top' | 'right' | 'bottom' | 'left';
 
 export interface SnowPatternsOptions {
   /** Frost across the glass, or along the selected edges. Default 'pane'. */
   coverage?: 'border' | 'pane';
+  /** Economy caps the backing DPR at 1.25 without reducing crystal density. Default 'standard'. */
+  quality?: FrostQuality;
   /** Prefer TypeGPU/WebGPU with automatic Canvas 2D fallback. Default 'auto'. */
   renderer?: 'auto' | 'canvas';
   /** Maximum border depth in CSS pixels. Clamped on small surfaces to keep the centre clear. Default 180. */
@@ -33,7 +37,7 @@ export interface SnowPatternsOptions {
   duration?: number;
   /** Edges to frost. Default all four. An empty array draws nothing. */
   sides?: readonly FrostSide[];
-  /** Maximum device pixel ratio, capped by a 6 megapixel backing store. Default 1.5. */
+  /** Maximum device pixel ratio; economy caps it at 1.25. Backing store cap: 6 MP. Default 1.5. */
   pixelRatio?: number;
   /** Honour prefers-reduced-motion, including live changes. Default true. */
   respectReducedMotion?: boolean;
@@ -43,6 +47,7 @@ export interface SnowPatternsOptions {
 
 export interface ResolvedOptions {
   coverage: 'border' | 'pane';
+  quality: FrostQuality;
   renderer: 'auto' | 'canvas';
   thickness: number;
   density: number;
@@ -72,7 +77,9 @@ function finite(value: number | undefined, fallback: number, min: number, max: n
 }
 
 export function resolveOptions(options: SnowPatternsOptions = {}): ResolvedOptions {
+  const quality = options.quality === 'economy' ? 'economy' : 'standard';
   return {
+    quality,
     coverage: options.coverage === 'border' ? 'border' : 'pane',
     renderer: options.renderer === 'canvas' ? 'canvas' : 'auto',
     thickness: finite(options.thickness, 180, 0, 1000),
@@ -89,7 +96,7 @@ export function resolveOptions(options: SnowPatternsOptions = {}): ResolvedOptio
     animate: options.animate ?? true,
     duration: finite(options.duration, 10_000, 0, 300_000),
     sides: options.sides === undefined ? ALL_SIDES : ALL_SIDES.filter(side => options.sides?.includes(side)),
-    pixelRatio: finite(options.pixelRatio, 1.5, 0.5, 3),
+    pixelRatio: finite(options.pixelRatio, quality === 'economy' ? 1.25 : 1.5, 0.5, quality === 'economy' ? 1.25 : 3),
     respectReducedMotion: options.respectReducedMotion ?? true,
     onComplete: options.onComplete,
   };

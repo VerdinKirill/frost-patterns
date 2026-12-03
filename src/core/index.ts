@@ -1,2 +1,2 @@
 export { createSnowPatterns, type SnowPatternsController } from './renderer.js';
-export type { FrostSide, SnowPatternsOptions } from './options.js';
+export type { FrostQuality, FrostSide, SnowPatternsOptions } from './options.js';

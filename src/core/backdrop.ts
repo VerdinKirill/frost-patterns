@@ -154,7 +154,7 @@ export function createFrostBackdrop(canvas: HTMLCanvasElement, onMaskReady: () =
 
   function queueSnapshot() {
     if (destroyed || failed || encoding || job || !dirty) return;
-    const remaining = finalRequested ? 0 : 120 - (view.performance.now() - lastSnapshot);
+    const remaining = finalRequested ? 0 : 200 - (view.performance.now() - lastSnapshot);
     if (remaining <= 0) {
       view.clearTimeout(timer);
       snapshot();

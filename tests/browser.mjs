@@ -105,6 +105,24 @@ try {
   await ready();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, '320px must not overflow');
   await page.screenshot({ path: 'test-results/mobile.png', fullPage: true });
+  const qualityPage = await browser.newPage({ viewport: { width: 800, height: 700 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+  qualityPage.on('pageerror', error => errors.push(error.message));
+  try {
+    await qualityPage.goto('http://127.0.0.1:5178');
+    await qualityPage.waitForFunction(() => document.querySelector('.pane')?.getAttribute('data-ready') === 'true');
+    const standardWidth = await qualityPage.locator('.pane canvas[data-renderer]').evaluate(canvas => canvas.width);
+    await qualityPage.getByLabel('Качество', { exact: true }).selectOption('economy');
+    await qualityPage.waitForFunction(() => {
+      const canvas = document.querySelector('.pane canvas[data-renderer]');
+      return canvas?.width === Math.round(canvas.getBoundingClientRect().width * 1.25)
+        && document.querySelector('.pane')?.getAttribute('data-ready') === 'true';
+    });
+    assert.ok(await qualityPage.locator('.pane canvas[data-renderer]').evaluate(canvas => canvas.width) < standardWidth);
+    await qualityPage.getByLabel('Качество', { exact: true }).selectOption('standard');
+    await qualityPage.waitForFunction(width => document.querySelector('.pane canvas[data-renderer]')?.width === width
+      && document.querySelector('.pane')?.getAttribute('data-ready') === 'true', standardWidth);
+    console.log('PASS React quality prop switches backing DPR between economy and standard');
+  } finally { await qualityPage.close(); }
   assert.deepEqual(errors, []);
   console.log('PASS reduced motion, click-through, desktop, light background and 320px layout');
 } finally {

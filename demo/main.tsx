@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { SnowPatterns, type SnowPatternsController } from '../src/index.js';
+import { SnowPatterns, type SnowPatternsController, type FrostQuality } from '../src/index.js';
 import './style.css';
 
 function Demo() {
@@ -18,6 +18,7 @@ function Demo() {
   const [theme, setTheme] = useState('dawn');
   const [coverage, setCoverage] = useState<'border' | 'pane'>('pane');
   const [renderer, setRenderer] = useState<'auto' | 'canvas'>('auto');
+  const [quality, setQuality] = useState<FrostQuality>('standard');
   const [engine, setEngine] = useState('');
   const [photo, setPhoto] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -31,7 +32,7 @@ function Demo() {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  useEffect(() => { setReady(false); }, [thickness, density, curl, lineWidth, glass, backdropBlur, snow, fog, duration, seed, coverage, renderer]);
+  useEffect(() => { setReady(false); }, [thickness, density, curl, lineWidth, glass, backdropBlur, snow, fog, duration, seed, coverage, renderer, quality]);
 
   const replay = () => { setReady(false); setPaused(false); frame.current?.replay(); };
   const newPattern = () => { setSeed(value => value + 1); replay(); };
@@ -57,12 +58,13 @@ function Demo() {
         </svg>}
       </div>
       <div className="pane-caption"><span>Узоры на стекле</span><p>{coverage === 'border' ? <>Открытый центр.<br />Лёд по краям.</> : <>Морозное утро.</>}</p><button onClick={replay}>Повторить рост</button></div>
-      <SnowPatterns coverage={coverage} renderer={renderer} ref={frame} thickness={thickness} density={density} curl={curl} lineWidth={lineWidth} glass={glass} backdropBlur={backdropBlur} snow={snow} fog={fog} duration={duration * 1000} seed={seed} paused={paused} onComplete={() => { setReady(true); setEngine(document.querySelector<HTMLCanvasElement>('.pane canvas[data-renderer]')?.dataset.renderer ?? 'canvas'); }} />
+      <SnowPatterns quality={quality} coverage={coverage} renderer={renderer} ref={frame} thickness={thickness} density={density} curl={curl} lineWidth={lineWidth} glass={glass} backdropBlur={backdropBlur} snow={snow} fog={fog} duration={duration * 1000} seed={seed} paused={paused} onComplete={() => { setReady(true); setEngine(document.querySelector<HTMLCanvasElement>('.pane canvas[data-renderer]')?.dataset.renderer ?? 'canvas'); }} />
     </section>
 
     <form className="controls" onSubmit={event => event.preventDefault()} aria-label="Настройки рамки">
       <label>Расположение<select aria-label="Расположение" value={coverage} onChange={event => setCoverage(event.target.value as typeof coverage)}><option value="pane">Всё стекло</option><option value="border">По краям</option></select></label>
       <label>Рендерер<select aria-label="Рендерер" value={renderer} onChange={event => setRenderer(event.target.value as typeof renderer)}><option value="auto">Авто · WebGPU</option><option value="canvas">Canvas 2D</option></select></label>
+      <label>Качество<select aria-label="Качество" value={quality} onChange={event => setQuality(event.target.value as FrostQuality)}><option value="standard">Обычное</option><option value="economy">Экономичное</option></select></label>
       <label>Размер кристаллов <output>{thickness} px</output><input aria-label="Ширина" type="range" min="50" max="300" step="10" value={thickness} onChange={event => setThickness(+event.target.value)} /></label>
       <label>Плотность <output>{density.toFixed(1)}</output><input aria-label="Плотность" type="range" min="0.3" max="2" step="0.1" value={density} onChange={event => setDensity(+event.target.value)} /></label>
       <label>Изгиб <output>{curl.toFixed(1)}</output><input aria-label="Завиток" type="range" min="0" max="2.5" step="0.1" value={curl} onChange={event => setCurl(+event.target.value)} /></label>
@@ -77,7 +79,7 @@ function Demo() {
       <label className="upload">Своё фото<input aria-label="Своё фото" type="file" accept="image/*" onChange={event => setFile(event.target.files?.[0] ?? null)} /></label>
     </form>
 
-    <footer><code>{`<SnowPatterns coverage="${coverage}" thickness={${thickness}} curl={${curl.toFixed(1)}} lineWidth={${lineWidth.toFixed(1)}} glass={${glass.toFixed(2)}} backdropBlur={${backdropBlur}} snow={${snow}} fog={${fog}} seed={${seed}} />`}</code><p>{engine === 'webgpu' ? 'TypeGPU · WebGPU' : 'Canvas 2D · резервный рендерер'} · процедурная геометрия, без фотографий инея</p></footer>
+    <footer><code>{`<SnowPatterns quality="${quality}" coverage="${coverage}" thickness={${thickness}} curl={${curl.toFixed(1)}} lineWidth={${lineWidth.toFixed(1)}} glass={${glass.toFixed(2)}} backdropBlur={${backdropBlur}} snow={${snow}} fog={${fog}} seed={${seed}} />`}</code><p>{engine === 'webgpu' ? 'TypeGPU · WebGPU' : 'Canvas 2D · резервный рендерер'} · процедурная геометрия, без фотографий инея</p></footer>
   </main>;
 }
 
