@@ -47,7 +47,14 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "test:browser": "node tests/browser.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run test:browser",
-    "prepack": "npm run typecheck && npm test && npm run build"
+    "prepack": "npm run typecheck && npm test && npm run build",
+    "bench": "npm run build && node --expose-gc --import tsx benchmarks/run.mjs",
+    "bench:quick": "npm run bench -- --quick",
+    "bench:geometry": "node --expose-gc --import tsx benchmarks/geometry.mjs",
+    "typecheck:bench": "tsc -p tsconfig.bench.json",
+    "bench:snow": "npm run build && node benchmarks/snow-compare.mjs",
+    "profile:growth": "npm run build && node benchmarks/profile-growth.mjs",
+    "bench:mask": "npm run build && node benchmarks/compare.mjs --subject mask"
   },
   "peerDependencies": {
     "react": "^18.2.0 || ^19.0.0"

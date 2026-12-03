@@ -1,4 +1,6 @@
+import { checkMaskLifecycle } from './mask-checks.js';
 import { createAtmosphere } from '../src/core/atmosphere.js';
+import { readOverlay } from '../src/core/overlay.js';
 import { resolveOptions } from '../src/core/options.js';
 
 // ?package exercises the shipped ESM bundle with precompiled GPU functions.
@@ -192,7 +194,7 @@ try {
   const weather = createAtmosphere(canvas);
   const snowOptions = resolveOptions({ snow: true, fog: 0 });
   weather.draw(snowOptions, 0, 10, 360, 400, false);
-  weather.sync(getComputedStyle(canvas), canvas);
+  weather.sync(readOverlay(canvas), canvas);
   const fadeCanvas = document.querySelector<HTMLCanvasElement>('[data-frost-snow]')!;
   const snowAlpha = () => {
     const pixels = fadeCanvas.getContext('2d')!.getImageData(0, 0, fadeCanvas.width, fadeCanvas.height).data;
@@ -203,15 +205,21 @@ try {
   assert(snowAlpha() === 0, 'snow starts fully transparent');
   weather.draw(snowOptions, 0, 11.5, 360, 400, false);
   const halfSnow = snowAlpha();
+  const heldSnow = fadeCanvas.toDataURL();
+  weather.draw(snowOptions, 0, 11.51, 360, 400, false);
+  assert(fadeCanvas.toDataURL() === heldSnow, 'snow skips raster work between 30 Hz frames');
+  weather.draw(snowOptions, 0, 11.54, 360, 400, false);
+  assert(fadeCanvas.toDataURL() !== heldSnow, 'snow advances on the next 30 Hz frame');
   weather.draw(snowOptions, 0, 13, 360, 400, false);
   assert(halfSnow > 0 && snowAlpha() > halfSnow * 1.5, 'snow fades in gradually over three seconds');
   weather.clear();
   weather.draw(snowOptions, 0, 50, 360, 400, false);
-  weather.sync(getComputedStyle(canvas), canvas);
+  weather.sync(readOverlay(canvas), canvas);
   assert(snowAlpha() === 0, 'replay restarts the snow fade');
   weather.draw(snowOptions, 0, 50, 360, 400, true);
   assert(snowAlpha() > 0, 'reduced motion shows static snow without an animated fade');
   weather.destroy();
+  await checkMaskLifecycle(assert);
   status.textContent = `PASS — ${list.children.length} browser checks`;
   status.setAttribute('data-result', 'pass');
 } catch (error) {

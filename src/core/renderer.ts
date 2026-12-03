@@ -27,7 +27,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   const view = win;
   const heightMap = doc.createElement('canvas');
   const relief = heightMap.getContext('2d')!;
-  const backdrop = createFrostBackdrop(canvas);
+  const backdrop = createFrostBackdrop(canvas, () => { if (!paused) schedule(); });
   let material: IceMaterial | null = null;
   let gpuFailed = false;
   let gpuPending = false;
@@ -175,7 +175,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
     backdrop.atmosphere(options, progress, weatherElapsed, width, height, options.respectReducedMotion && motion.matches);
     // Let GPU initialization finish before announcing a finished image.
     // No browser support: init resolves to null and the 2D image stays put.
-    if (!backlog && !gpuPending && !completed && width > 0 && height > 0 && !growing()) {
+    if (!backlog && !gpuPending && !completed && width > 0 && height > 0 && !growing() && !backdrop.pending) {
       completed = true;
       options.onComplete?.();
     }
