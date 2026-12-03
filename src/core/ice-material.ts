@@ -35,10 +35,17 @@ export async function createIceMaterial(output: CanvasRenderingContext2D, onLost
       fragment: ({ uv }) => {
         'use gpu';
         const s = settings.$;
+        if (s.opacity === 0) return d.vec4f(0);
         const texel = std.div(d.vec2f(1), s.size);
         // R = height, G = surface roughness, B = optical thickness, A = coverage.
         const surface = std.textureSampleLevel(layout.$.map, sampler.$, uv, 0);
         const coverage = std.smoothstep(0.01, 0.35, surface.a);
+        const neighbour = relief(std.sub(uv, d.vec2f(texel.x * 2, texel.y * 2)));
+        // Empty glass can still receive a crystal's shadow, but needs no lighting.
+        if (coverage === 0) {
+          const shadowAlpha = std.smoothstep(0.015, 0.18, neighbour) * s.opacity * 0.13;
+          return d.vec4f(std.mul(d.vec3f(0.08, 0.17, 0.25), shadowAlpha), shadowAlpha);
+        }
         const h = surface.r;
         const dx = relief(std.add(uv, d.vec2f(texel.x, 0))) - relief(std.sub(uv, d.vec2f(texel.x, 0)));
         const dy = relief(std.add(uv, d.vec2f(0, texel.y))) - relief(std.sub(uv, d.vec2f(0, texel.y)));
@@ -68,7 +75,6 @@ export async function createIceMaterial(output: CanvasRenderingContext2D, onLost
         const bevel = std.clamp(std.length(d.vec2f(dx, dy)) * 3, 0, 1);
         const volume = surface.b;
         const frost = (1 - s.glass) * 0.6 + surface.g * 0.2;
-        const neighbour = relief(std.sub(uv, d.vec2f(texel.x * 2, texel.y * 2)));
         const occlusion = std.clamp((neighbour - h) * 0.8, 0, 0.4);
         const body = std.mul(s.tint, 0.32 + nl * 0.42 - occlusion);
         let color = std.mix(body, environment, 0.3 + rim * 0.4);
@@ -94,7 +100,29 @@ export async function createIceMaterial(output: CanvasRenderingContext2D, onLost
     let dead = false;
     const onError = () => { if (!dead) { dead = true; onLost(); } };
     root.device.addEventListener('uncapturederror', onError);
-    const parseColor = doc.createElement('canvas').getContext('2d')!;
+    const colorCanvas = doc.createElement('canvas');
+    colorCanvas.width = colorCanvas.height = 1;
+    const parseColor = colorCanvas.getContext('2d', { willReadFrequently: true })!;
+    const hexColor = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i;
+    const fixedColor = /^(?:#[\da-f]{6}(?:[\da-f]{2})?|rgba?\([\d.,%+\-\s]+\))$/i;
+    let colorInput: string | undefined;
+    let parsedColor: typeof parseColor.fillStyle | undefined;
+    let tint = d.vec3f(0);
+    function resolveTint(color: string) {
+      if (colorInput === color && hexColor.test(color)) return tint;
+      // Reassign contextual CSS colours so browser/theme changes still resolve.
+      parseColor.fillStyle = color;
+      const resolved = parseColor.fillStyle;
+      if (resolved !== parsedColor || typeof resolved !== 'string' || !fixedColor.test(resolved)) {
+        parseColor.clearRect(0, 0, 1, 1);
+        parseColor.fillRect(0, 0, 1, 1);
+        const rgb = parseColor.getImageData(0, 0, 1, 1).data;
+        tint = d.vec3f(rgb[0]! / 255, rgb[1]! / 255, rgb[2]! / 255);
+        parsedColor = resolved;
+      }
+      colorInput = color;
+      return tint;
+    }
     root.device.lost.then(() => { if (!dead) { dead = true; onLost(); } });
     return {
       draw(heightMap, options, ratio, light, refresh) {
@@ -108,12 +136,7 @@ export async function createIceMaterial(output: CanvasRenderingContext2D, onLost
           texture = makeTexture(width, height);
           group = makeGroup(texture);
         }
-        // Resolve arbitrary browser CSS colours outside the shader.
-        parseColor.clearRect(0, 0, 1, 1);
-        parseColor.fillStyle = options.color;
-        parseColor.fillRect(0, 0, 1, 1);
-        const rgb = parseColor.getImageData(0, 0, 1, 1).data;
-        settings.write({ size: d.vec2f(width, height), ratio, glass: options.glass, opacity: options.opacity, pad: 0, tint: d.vec3f(rgb[0]! / 255, rgb[1]! / 255, rgb[2]! / 255), light: d.vec4f(light.x, light.y, light.time, 0) });
+        settings.write({ size: d.vec2f(width, height), ratio, glass: options.glass, opacity: options.opacity, pad: 0, tint: resolveTint(options.color), light: d.vec4f(light.x, light.y, light.time, 0) });
         if (refresh || resized) texture!.write(heightMap);
         pipeline.with(group!).withColorAttachment({ view: context, clearValue: [0, 0, 0, 0] }).draw(3);
         output.save();

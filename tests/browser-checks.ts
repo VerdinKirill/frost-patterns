@@ -1,4 +1,5 @@
 import { checkMaskLifecycle } from './mask-checks.js';
+import { checkMaterial } from './material-checks.js';
 import { createAtmosphere } from '../src/core/atmosphere.js';
 import { readOverlay } from '../src/core/overlay.js';
 import { resolveOptions } from '../src/core/options.js';
@@ -218,8 +219,27 @@ try {
   assert(snowAlpha() === 0, 'replay restarts the snow fade');
   weather.draw(snowOptions, 0, 50, 360, 400, true);
   assert(snowAlpha() > 0, 'reduced motion shows static snow without an animated fade');
+  const fogOptions = resolveOptions({ snow: true, fog: 0.65 });
+  weather.draw(fogOptions, 1, 51, 360, 400, false);
+  weather.sync(readOverlay(canvas), canvas);
+  const stableFog = document.querySelector<HTMLElement>('[data-frost-fog]')!;
+  const observer = new MutationObserver(() => {});
+  observer.observe(stableFog, { attributes: true, attributeFilter: ['style'] });
+  weather.draw(fogOptions, 1, 52, 360, 400, false);
+  weather.draw(fogOptions, 1, 53, 360, 400, false);
+  assert(observer.takeRecords().length === 0, 'finished haze keeps its styles untouched while snow continues');
+  const fullFogColor = stableFog.style.backgroundColor;
+  fogOptions.opacity = 0.5;
+  weather.draw(fogOptions, 1, 54, 360, 400, false);
+  assert(observer.takeRecords().length > 0 && stableFog.style.backgroundColor !== fullFogColor, 'changing opacity still refreshes the finished haze');
+  observer.disconnect();
+  weather.clear();
+  weather.draw(fogOptions, 1, 55, 360, 400, false);
+  weather.sync(readOverlay(canvas), canvas);
+  assert(stableFog.isConnected && stableFog.style.backdropFilter.includes('3.25px'), 'cleared haze can be reactivated with its cached final style');
   weather.destroy();
   await checkMaskLifecycle(assert);
+  await checkMaterial(assert);
   status.textContent = `PASS — ${list.children.length} browser checks`;
   status.setAttribute('data-result', 'pass');
 } catch (error) {

@@ -28,6 +28,8 @@ export function createAtmosphere(canvas: HTMLCanvasElement) {
   let snowRatio = 1;
   let lastSnowDraw = -Infinity;
   let lastReducedMotion = false;
+  let lastHaze = -1;
+  let lastOpacity = -1;
 
   function paintSprite(paint: CanvasRenderingContext2D, index: number, radius: number, alpha: number, ratio: number): void {
     paint.save();
@@ -65,10 +67,12 @@ export function createAtmosphere(canvas: HTMLCanvasElement) {
       const wasSnow = snowActive;
       fogActive = haze > 0 && options.opacity > 0 && width > 0 && height > 0;
       snowActive = options.snow && options.opacity > 0 && width > 0 && height > 0 && ctx !== null;
-      if (fogActive) {
+      if (fogActive && (haze !== lastHaze || options.opacity !== lastOpacity)) {
         fog.style.backdropFilter = `blur(${haze * 5}px) saturate(${1 - haze * 0.12})`;
         fog.style.setProperty('-webkit-backdrop-filter', fog.style.backdropFilter);
         fog.style.backgroundColor = `rgba(224, 238, 247, ${haze * 0.22 * options.opacity})`;
+        lastHaze = haze;
+        lastOpacity = options.opacity;
       }
       if (snowActive && ctx) {
         if (!wasSnow || snowStart === null) snowStart = elapsed;

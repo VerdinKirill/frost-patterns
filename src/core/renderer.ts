@@ -131,9 +131,12 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
   }
 
   function paint(target: number): boolean {
+    if (painted >= segments.length || segments[painted]!.birth > target) return false;
     const started = view.performance.now();
-    ctx.save();
-    ctx.clip(clip);
+    if (!material) {
+      ctx.save();
+      ctx.clip(clip);
+    }
     relief.save();
     relief.clip(clip);
     while (painted < segments.length) {
@@ -147,7 +150,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
       // Static renders and catch-up work also yield to the browser.
       if (painted % 96 === 0 && view.performance.now() - started > 6) break;
     }
-    ctx.restore();
+    if (!material) ctx.restore();
     relief.restore();
     return painted < segments.length && segments[painted]!.birth <= target;
   }
