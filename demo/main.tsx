@@ -5,11 +5,11 @@ import './style.css';
 
 function Demo() {
   const [thickness, setThickness] = useState(200);
-  const [density, setDensity] = useState(1.2);
+  const [density, setDensity] = useState(1.5);
   const [curl, setCurl] = useState(1);
   const [lineWidth, setLineWidth] = useState(6.8);
   const [glass, setGlass] = useState(0.9);
-  const [backdropBlur, setBackdropBlur] = useState(2);
+  const [backdropBlur, setBackdropBlur] = useState(1.2);
   const [snow, setSnow] = useState(true);
   const [fog, setFog] = useState(0.6);
   const [duration, setDuration] = useState(10);

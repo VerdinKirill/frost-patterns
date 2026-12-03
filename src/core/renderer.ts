@@ -172,7 +172,7 @@ export function createSnowPatterns(canvas: HTMLCanvasElement, initial: SnowPatte
       if (painted === 0) backdrop.clearCrystals();
       else if (geometryChanged) backdrop.draw(heightMap, options, !backlog && progress >= 1);
     }
-    backdrop.atmosphere(options, progress, weatherElapsed, width, height);
+    backdrop.atmosphere(options, progress, weatherElapsed, width, height, options.respectReducedMotion && motion.matches);
     // Let GPU initialization finish before announcing a finished image.
     // No browser support: init resolves to null and the 2D image stays put.
     if (!backlog && !gpuPending && !completed && width > 0 && height > 0 && !growing()) {

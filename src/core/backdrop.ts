@@ -103,9 +103,9 @@ export function createFrostBackdrop(canvas: HTMLCanvasElement) {
         snapshot();
       } else if (timer === undefined) timer = view.setTimeout(snapshot, remaining);
     },
-    atmosphere(next: ResolvedOptions, progress: number, elapsed: number, width: number, height: number) {
+    atmosphere(next: ResolvedOptions, progress: number, elapsed: number, width: number, height: number, reducedMotion: boolean) {
       options = next;
-      if (atmosphere.draw(next, progress, elapsed, width, height)) sync();
+      if (atmosphere.draw(next, progress, elapsed, width, height, reducedMotion)) sync();
     },
     clear,
     clearCrystals,

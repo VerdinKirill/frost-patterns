@@ -20,6 +20,7 @@ export function createAtmosphere(canvas: HTMLCanvasElement) {
   let snowActive = false;
   let snowWidth = 0;
   let snowHeight = 0;
+  let snowStart: number | null = null;
   let dirty = true;
 
   function sync(style: CSSStyleDeclaration, behind: HTMLElement) {
@@ -36,7 +37,7 @@ export function createAtmosphere(canvas: HTMLCanvasElement) {
   return {
     get active() { return fogActive || snowActive; },
     sync,
-    draw(options: ResolvedOptions, progress: number, elapsed: number, width: number, height: number) {
+    draw(options: ResolvedOptions, progress: number, elapsed: number, width: number, height: number, reducedMotion: boolean) {
       const eased = progress * progress * (3 - 2 * progress);
       const haze = options.fog * eased;
       const wasFog = fogActive;
@@ -44,11 +45,14 @@ export function createAtmosphere(canvas: HTMLCanvasElement) {
       fogActive = haze > 0 && options.opacity > 0 && width > 0 && height > 0;
       snowActive = options.snow && options.opacity > 0 && width > 0 && height > 0 && ctx !== null;
       if (fogActive) {
-        fog.style.backdropFilter = `blur(${haze * 8}px) saturate(${1 - haze * 0.12})`;
+        fog.style.backdropFilter = `blur(${haze * 5}px) saturate(${1 - haze * 0.12})`;
         fog.style.setProperty('-webkit-backdrop-filter', fog.style.backdropFilter);
         fog.style.backgroundColor = `rgba(224, 238, 247, ${haze * 0.22 * options.opacity})`;
       }
       if (snowActive && ctx) {
+        if (!wasSnow || snowStart === null) snowStart = elapsed;
+        const appearance = reducedMotion ? 1 : Math.max(0, Math.min(1, (elapsed - snowStart) / 3));
+        const fade = appearance * appearance * (3 - 2 * appearance);
         const nextKey = `${typeof options.seed}:${options.seed}:${width}:${height}:${options.opacity}`;
         if (key !== nextKey) {
           key = nextKey;
@@ -69,7 +73,7 @@ export function createAtmosphere(canvas: HTMLCanvasElement) {
         for (const flake of flakes) {
           const y = ((flake.y * (height + 12) + elapsed * flake.speed) % (height + 12)) - 6;
           const x = ((flake.x * (width + 20) + Math.sin(elapsed * 0.45 + flake.phase) * flake.sway + elapsed * 3) % (width + 20) + width + 20) % (width + 20) - 10;
-          ctx.globalAlpha = flake.alpha * options.opacity;
+          ctx.globalAlpha = flake.alpha * options.opacity * fade;
           ctx.fillStyle = '#eef8ff';
           ctx.shadowColor = '#e0f3ff';
           ctx.shadowBlur = flake.radius > 1.8 ? 3 : 0;
@@ -84,6 +88,7 @@ export function createAtmosphere(canvas: HTMLCanvasElement) {
     },
     clear() {
       fogActive = snowActive = false;
+      snowStart = null;
       fog.remove();
       snow.remove();
       ctx?.clearRect(0, 0, snowWidth, snowHeight);

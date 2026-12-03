@@ -7,7 +7,7 @@ export interface SnowPatternsOptions {
   renderer?: 'auto' | 'canvas';
   /** Maximum border depth in CSS pixels. Clamped on small surfaces to keep the centre clear. Default 180. */
   thickness?: number;
-  /** Number of frost feathers; 0 disables the drawing, maximum 2. Default 1. */
+  /** Number of frost feathers; 0 disables the drawing, maximum 2. Default 1.25. */
   density?: number;
   /** Frond curvature, 0 (straight) to 2.5 (curled tips). Default 1. */
   curl?: number;
@@ -15,7 +15,7 @@ export interface SnowPatternsOptions {
   lineWidth?: number;
   /** Transparent, bevelled ice material, 0–1. Default 0.9. */
   glass?: number;
-  /** Background blur under the grown crystals, in CSS pixels. 0 disables it. Default 2. */
+  /** Background blur under the grown crystals, in CSS pixels. 0 disables it. Default 1.2. */
   backdropBlur?: number;
   /** Falling snow. Pauses with the controller and respects reduced motion. Default false. */
   snow?: boolean;
@@ -76,11 +76,11 @@ export function resolveOptions(options: SnowPatternsOptions = {}): ResolvedOptio
     coverage: options.coverage === 'border' ? 'border' : 'pane',
     renderer: options.renderer === 'canvas' ? 'canvas' : 'auto',
     thickness: finite(options.thickness, 180, 0, 1000),
-    density: finite(options.density, 1, 0, 2),
+    density: finite(options.density, 1.25, 0, 2),
     curl: finite(options.curl, 1, 0, 2.5),
     lineWidth: finite(options.lineWidth, 5, 0.5, 12),
     glass: finite(options.glass, 0.9, 0, 1),
-    backdropBlur: finite(options.backdropBlur, 2, 0, 20),
+    backdropBlur: finite(options.backdropBlur, 1.2, 0, 20),
     snow: options.snow ?? false,
     fog: finite(options.fog, 0, 0, 1),
     seed: options.seed ?? 'winter',

@@ -44,7 +44,7 @@ test('disabled density, width, sides and zero-sized surfaces draw nothing', () =
 
 test('invalid numeric options fall back and complexity is bounded', () => {
   const options = resolveOptions({ density: Infinity, thickness: NaN, opacity: -5, duration: -1 });
-  assert.equal(options.density, 1);
+  assert.equal(options.density, 1.25);
   assert.equal(options.thickness, 180);
   assert.equal(options.opacity, 0);
   assert.equal(options.duration, 0);

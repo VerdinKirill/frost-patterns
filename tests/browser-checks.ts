@@ -1,3 +1,6 @@
+import { createAtmosphere } from '../src/core/atmosphere.js';
+import { resolveOptions } from '../src/core/options.js';
+
 // ?package exercises the shipped ESM bundle with precompiled GPU functions.
 const coreUrl = new URL(location.search.includes('package') ? '../dist/core/index.js' : '../src/core/index.ts', import.meta.url);
 const { createSnowPatterns }: typeof import('../src/core/index.js') = await import(/* @vite-ignore */ coreUrl.href);
@@ -40,7 +43,7 @@ try {
   assert(!centre.some((value, i) => i % 4 === 3 && value > 0), 'entire centre is transparent');
   const backdrop = canvas.previousElementSibling as HTMLElement;
   assert(backdrop?.hasAttribute('data-frost-backdrop') && !backdrop.hidden, 'background blur follows the crystal canvas');
-  assert(getComputedStyle(backdrop).backdropFilter === 'blur(2px)', 'background blur defaults to two CSS pixels');
+  assert(getComputedStyle(backdrop).backdropFilter === 'blur(1.2px)', 'background blur defaults to 1.2 CSS pixels');
   assert(getComputedStyle(backdrop).pointerEvents === 'none', 'background blur does not intercept clicks');
   const maskImage = new Image();
   maskImage.src = backdrop.style.maskImage.slice(5, -2);
@@ -147,7 +150,7 @@ try {
   const snow = document.querySelector<HTMLCanvasElement>('[data-frost-snow]')!;
   assert(!!fog && !!snow, 'snow and whole-glass haze are opt-in decorative layers');
   const blur = Number(fog.style.backdropFilter.match(/blur\(([^p]+)/)?.[1]);
-  assert(blur > 0 && blur < 5.6, 'whole-glass haze builds gradually with growth');
+  assert(blur > 0 && blur < 3.5, 'whole-glass haze builds gradually with growth');
   const snowHash = () => {
     const data = snow.getContext('2d')!.getImageData(0, 0, snow.width, snow.height).data;
     let hash = 0;
@@ -163,7 +166,7 @@ try {
   await delay(160);
   assert(snowHash() !== stoppedSnow, 'snow resumes when the controller plays');
   await settled();
-  assert(Math.abs(Number(fog.style.backdropFilter.match(/blur\(([^p]+)/)?.[1]) - 5.6) < 0.01, 'haze reaches its requested final strength');
+  assert(Math.abs(Number(fog.style.backdropFilter.match(/blur\(([^p]+)/)?.[1]) - 3.5) < 0.01, 'haze reaches its requested final strength');
   canvas.style.opacity = '0.4';
   canvas.style.maskImage = 'linear-gradient(black, transparent)';
   await delay(40);
@@ -186,6 +189,29 @@ try {
   const after = frames;
   await delay(150);
   assert(frames === after, 'destroy leaves no animation loop');
+  const weather = createAtmosphere(canvas);
+  const snowOptions = resolveOptions({ snow: true, fog: 0 });
+  weather.draw(snowOptions, 0, 10, 360, 400, false);
+  weather.sync(getComputedStyle(canvas), canvas);
+  const fadeCanvas = document.querySelector<HTMLCanvasElement>('[data-frost-snow]')!;
+  const snowAlpha = () => {
+    const pixels = fadeCanvas.getContext('2d')!.getImageData(0, 0, fadeCanvas.width, fadeCanvas.height).data;
+    let alpha = 0;
+    for (let i = 3; i < pixels.length; i += 4) alpha += pixels[i]!;
+    return alpha;
+  };
+  assert(snowAlpha() === 0, 'snow starts fully transparent');
+  weather.draw(snowOptions, 0, 11.5, 360, 400, false);
+  const halfSnow = snowAlpha();
+  weather.draw(snowOptions, 0, 13, 360, 400, false);
+  assert(halfSnow > 0 && snowAlpha() > halfSnow * 1.5, 'snow fades in gradually over three seconds');
+  weather.clear();
+  weather.draw(snowOptions, 0, 50, 360, 400, false);
+  weather.sync(getComputedStyle(canvas), canvas);
+  assert(snowAlpha() === 0, 'replay restarts the snow fade');
+  weather.draw(snowOptions, 0, 50, 360, 400, true);
+  assert(snowAlpha() > 0, 'reduced motion shows static snow without an animated fade');
+  weather.destroy();
   status.textContent = `PASS — ${list.children.length} browser checks`;
   status.setAttribute('data-result', 'pass');
 } catch (error) {
